@@ -2,7 +2,7 @@ import { Button } from './Button.tsx';
 import type { MouseEventHandler } from 'react';
 
 interface NavProps {
-  currentView: 'decks' | 'flashcards';
+  currentView: 'decks' | 'flashcards' | 'study-session';
   deckName?: string;
   onDecks: MouseEventHandler;
   onBack: MouseEventHandler;
@@ -24,7 +24,7 @@ export function Nav({
         Leitner Box
       </a>
       <div className="navbar-links">
-        {currentView === 'flashcards' && deckName && (
+        {(currentView === 'flashcards' || currentView === 'study-session') && deckName && (
           <Button variant="ghost" size="sm" onClick={onBack}>
             Back to Decks
           </Button>

@@ -16,6 +16,7 @@ export interface StudySession {
   startedAt: Date;
   completedAt: Date | null;
   answers: StudySessionAnswer[];
+  cardIds: string[];
   correctCount: number;
   incorrectCount: number;
   durationSeconds: number;

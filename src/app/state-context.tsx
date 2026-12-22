@@ -1,8 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { ApplicationSettings, Deck, Flashcard, StudySession } from '../domain/entities';
+import type {
+  ApplicationSettings,
+  Deck,
+  Flashcard,
+  StudySession,
+} from '../domain/entities';
 import type { AppState } from './app-state';
 import { AppStateContext, type AppStateContextValue } from './app-context';
 import { LocalStorageRepository } from '../infrastructure/storage/local-storage-repository';
+import {
+  answerCard as domainAnswerCard,
+  completeSession,
+  createSession,
+  getDueCards,
+  getNearestReviewDate,
+  getUnfinishedSessionGlobally,
+} from '../domain/services/session';
 
 const repository = new LocalStorageRepository();
 
@@ -28,6 +41,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setState(prev => ({
       ...prev,
       decks: prev.decks.filter(d => d.id !== id),
+      flashcards: prev.flashcards.filter(f => f.deckId !== id),
+      studySessions: prev.studySessions.filter(
+        s => !(s.deckId === id && s.status === 'in-progress'),
+      ),
     }));
   }
 
@@ -67,6 +84,85 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }));
   }
 
+  function getUnfinishedSession(): StudySession | undefined {
+    return getUnfinishedSessionGlobally(state.studySessions);
+  }
+
+  type StartSessionResult =
+    | { type: 'started'; session: StudySession; cards: Flashcard[] }
+    | { type: 'no-due-cards'; nearestReviewDate: Date | null };
+
+  function startOrResumeSession(
+    deckId: string,
+    now: Date,
+  ): StartSessionResult {
+    // Enforce single unfinished session globally
+    const existing = getUnfinishedSession();
+    if (existing) {
+      // Resume the existing unfinished session regardless of deck
+      const cardsById = Object.fromEntries(
+        state.flashcards.map(card => [card.id, card]),
+      );
+      const unansweredCards = existing.cardIds
+        .map(cardId => cardsById[cardId])
+        .filter(
+          (card): card is Flashcard =>
+            !!card &&
+            !existing.answers.some(a => a.cardId === card.id),
+        );
+      return { type: 'started', session: existing, cards: unansweredCards };
+    }
+
+    const deckCards = state.flashcards.filter(f => f.deckId === deckId);
+    const dueCards = getDueCards(deckCards, now);
+
+    if (dueCards.length === 0) {
+      const nearest = getNearestReviewDate(deckCards, now);
+      return { type: 'no-due-cards', nearestReviewDate: nearest };
+    }
+
+    const session = createSession({
+      deckId,
+      cardIds: dueCards.map(c => c.id),
+      now,
+    });
+    addStudySession(session);
+    return { type: 'started', session, cards: dueCards };
+  }
+
+  type AnswerCardResult =
+    | { updatedCard: Flashcard; session: StudySession; cardChangedBox: boolean }
+    | null;
+
+  function answerSessionCard(
+    cardId: string,
+    known: boolean,
+    now: Date,
+    testingMode: boolean,
+  ): AnswerCardResult {
+    const session = getUnfinishedSession();
+    if (!session) return null;
+
+    const card = state.flashcards.find(f => f.id === cardId);
+    if (!card) return null;
+
+    const { session: updatedSession, updatedCard, cardChangedBox } =
+      domainAnswerCard({ session, card, known, now, testingMode });
+
+    updateFlashcard(updatedCard);
+    updateStudySession(updatedSession);
+
+    return { updatedCard, session: updatedSession, cardChangedBox };
+  }
+
+  function finishSession(now: Date): StudySession | null {
+    const session = getUnfinishedSession();
+    if (!session) return null;
+    const completed = completeSession(session, now);
+    updateStudySession(completed);
+    return completed;
+  }
+
   const value: AppStateContextValue = {
     state,
     addDeck,
@@ -78,6 +174,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     addStudySession,
     updateStudySession,
     updateSettings,
+    getUnfinishedSession,
+    startOrResumeSession,
+    answerSessionCard,
+    finishSession,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

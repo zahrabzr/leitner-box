@@ -1,5 +1,10 @@
 import { createContext } from 'react';
-import type { ApplicationSettings, Deck, Flashcard, StudySession } from '../domain/entities';
+import type {
+  ApplicationSettings,
+  Deck,
+  Flashcard,
+  StudySession,
+} from '../domain/entities';
 import type { AppState } from './app-state';
 
 export interface AppStateContextValue {
@@ -13,6 +18,22 @@ export interface AppStateContextValue {
   addStudySession(session: StudySession): void;
   updateStudySession(session: StudySession): void;
   updateSettings(settings: Partial<ApplicationSettings>): void;
+  getUnfinishedSession(): StudySession | undefined;
+  startOrResumeSession(
+    deckId: string,
+    now: Date,
+  ):
+    | { type: 'started'; session: StudySession; cards: Flashcard[] }
+    | { type: 'no-due-cards'; nearestReviewDate: Date | null };
+  answerSessionCard(
+    cardId: string,
+    known: boolean,
+    now: Date,
+    testingMode: boolean,
+  ):
+    | { updatedCard: Flashcard; session: StudySession; cardChangedBox: boolean }
+    | null;
+  finishSession(now: Date): StudySession | null;
 }
 
 export const AppStateContext = createContext<AppStateContextValue | undefined>(undefined);

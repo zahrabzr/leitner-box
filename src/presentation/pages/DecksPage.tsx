@@ -9,9 +9,10 @@ import { useAppState } from '../../app/use-app-state';
 
 interface DecksPageProps {
   onDeckSelect: (deckId: string) => void;
+  onStudy: (deckId: string) => void;
 }
 
-export function DecksPage({ onDeckSelect }: DecksPageProps) {
+export function DecksPage({ onDeckSelect, onStudy }: DecksPageProps) {
   const {
     state,
     addDeck,
@@ -210,6 +211,14 @@ export function DecksPage({ onDeckSelect }: DecksPageProps) {
                       setEditError('');
                     }}>
                       Rename
+                    </Button>
+                  )}
+                  {!isEditing && (
+                    <Button variant="primary" size="sm" onClick={(e) => {
+                      e.stopPropagation();
+                      onStudy(deck.id);
+                    }}>
+                      Study
                     </Button>
                   )}
                   {!isEditing && (

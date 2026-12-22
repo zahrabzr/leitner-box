@@ -150,6 +150,8 @@ function parseStudySession(raw: unknown): StudySession | undefined {
     if (!parsed) return undefined;
     answers.push(parsed);
   }
+  if (!Array.isArray(obj.cardIds) || !obj.cardIds.every(id => typeof id === 'string' && id.length > 0)) return undefined;
+  const cardIds = obj.cardIds as string[];
   if (
     typeof obj.correctCount !== 'number' ||
     !Number.isInteger(obj.correctCount) ||
@@ -176,6 +178,7 @@ function parseStudySession(raw: unknown): StudySession | undefined {
     startedAt,
     completedAt,
     answers,
+    cardIds,
     correctCount: obj.correctCount,
     incorrectCount: obj.incorrectCount,
     durationSeconds: obj.durationSeconds,

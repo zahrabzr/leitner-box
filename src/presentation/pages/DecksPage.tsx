@@ -9,7 +9,7 @@ import { useAppState } from '../../app/use-app-state';
 
 interface DecksPageProps {
   onDeckSelect: (deckId: string) => void;
-  onStudy: (deckId: string) => void;
+  onStudy: (deckId: string, mode?: 'normal' | 'timed') => void;
 }
 
 export function DecksPage({ onDeckSelect, onStudy }: DecksPageProps) {
@@ -219,6 +219,14 @@ export function DecksPage({ onDeckSelect, onStudy }: DecksPageProps) {
                       onStudy(deck.id);
                     }}>
                       Study
+                    </Button>
+                  )}
+                  {!isEditing && (
+                    <Button variant="ghost" size="sm" onClick={(e) => {
+                      e.stopPropagation();
+                      onStudy(deck.id, 'timed');
+                    }}>
+                      Timed
                     </Button>
                   )}
                   {!isEditing && (

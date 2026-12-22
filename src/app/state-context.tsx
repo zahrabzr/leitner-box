@@ -95,6 +95,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   function startOrResumeSession(
     deckId: string,
     now: Date,
+    mode: 'normal' | 'timed' = 'normal',
   ): StartSessionResult {
     // Enforce single unfinished session globally
     const existing = getUnfinishedSession();
@@ -125,6 +126,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       deckId,
       cardIds: dueCards.map(c => c.id),
       now,
+      mode,
     });
     addStudySession(session);
     return { type: 'started', session, cards: dueCards };
@@ -139,6 +141,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     known: boolean,
     now: Date,
     testingMode: boolean,
+    timedOut = false,
   ): AnswerCardResult {
     const session = getUnfinishedSession();
     if (!session) return null;
@@ -147,7 +150,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!card) return null;
 
     const { session: updatedSession, updatedCard, cardChangedBox } =
-      domainAnswerCard({ session, card, known, now, testingMode });
+      domainAnswerCard({ session, card, known, now, testingMode, timedOut });
 
     updateFlashcard(updatedCard);
     updateStudySession(updatedSession);

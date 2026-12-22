@@ -1,5 +1,6 @@
 import type { Flashcard } from '../entities/flashcard';
 import type { StudySession, StudySessionAnswer } from '../entities/study-session';
+import type { StudyMode } from '../types';
 import { applyAnswer as applyCardAnswer, isDue } from './scheduling';
 
 export function getDueCards(cards: Flashcard[], now: Date): Flashcard[] {
@@ -20,6 +21,7 @@ export interface CreateSessionInput {
   deckId: string;
   cardIds: string[];
   now: Date;
+  mode?: StudyMode;
 }
 
 export function createSession(input: CreateSessionInput): StudySession {
@@ -28,11 +30,12 @@ export function createSession(input: CreateSessionInput): StudySession {
     id: crypto.randomUUID(),
     deckId: input.deckId,
     status: 'in-progress',
-    mode: 'normal',
+    mode: input.mode ?? 'normal',
     startedAt,
     completedAt: null,
     answers: [],
     cardIds: input.cardIds,
+    expiredCount: 0,
     correctCount: 0,
     incorrectCount: 0,
     durationSeconds: 0,
@@ -45,6 +48,7 @@ export interface AnswerCardInput {
   known: boolean;
   now: Date;
   testingMode: boolean;
+  timedOut?: boolean;
 }
 
 export function answerCard(input: AnswerCardInput): {
@@ -52,7 +56,7 @@ export function answerCard(input: AnswerCardInput): {
   updatedCard: Flashcard;
   cardChangedBox: boolean;
 } {
-  const { session, card, known, now, testingMode } = input;
+  const { session, card, known, now, testingMode, timedOut = false } = input;
 
   if (session.answers.some(a => a.cardId === card.id)) {
     return { session, updatedCard: card, cardChangedBox: false };
@@ -74,6 +78,7 @@ export function answerCard(input: AnswerCardInput): {
   const updatedSession: StudySession = {
     ...session,
     answers: [...session.answers, answer],
+    expiredCount: session.expiredCount + (timedOut ? 1 : 0),
     correctCount: session.correctCount + (known ? 1 : 0),
     incorrectCount: session.incorrectCount + (known ? 0 : 1),
   };
@@ -107,6 +112,7 @@ export function getNextUnansweredCard(
 export function getSessionStats(session: StudySession): {
   correct: number;
   incorrect: number;
+  expiredCount: number;
   successPercentage: number;
   durationSeconds: number;
   cardsChangedBox: number;
@@ -117,6 +123,7 @@ export function getSessionStats(session: StudySession): {
   return {
     correct: session.correctCount,
     incorrect: session.incorrectCount,
+    expiredCount: session.expiredCount,
     successPercentage,
     durationSeconds: session.durationSeconds,
     cardsChangedBox,

@@ -22,6 +22,7 @@ export interface AppStateContextValue {
   startOrResumeSession(
     deckId: string,
     now: Date,
+    mode?: 'normal' | 'timed',
   ):
     | { type: 'started'; session: StudySession; cards: Flashcard[] }
     | { type: 'no-due-cards'; nearestReviewDate: Date | null };
@@ -30,6 +31,7 @@ export interface AppStateContextValue {
     known: boolean,
     now: Date,
     testingMode: boolean,
+    timedOut?: boolean,
   ):
     | { updatedCard: Flashcard; session: StudySession; cardChangedBox: boolean }
     | null;

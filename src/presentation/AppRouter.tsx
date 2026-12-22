@@ -23,14 +23,10 @@ export function AppRouter() {
     setView('flashcards');
   }
 
-  function handleStudySession(deckId: string): void {
+  function handleStudySession(deckId: string, mode: 'normal' | 'timed' = 'normal'): void {
     setSelectedDeckId(deckId);
-    const result = startOrResumeSession(deckId, new Date());
-    if (result.type === 'started') {
-      setView('study-session');
-    } else {
-      setView('study-session');
-    }
+    startOrResumeSession(deckId, new Date(), mode);
+    setView('study-session');
   }
 
   function handleBack(): void {

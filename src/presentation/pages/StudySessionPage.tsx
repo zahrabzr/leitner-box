@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Flashcard, StudySession } from '../../domain/entities';
 import {
   getNextUnansweredCard,
@@ -8,6 +8,9 @@ import { Button } from '../components/Button';
 import { EmptyState } from '../components/EmptyState';
 import { Nav } from '../components/Nav';
 import { useAppState } from '../../app/use-app-state';
+
+const TIMER_DURATION_MS = 15000;
+const WARNING_THRESHOLD_MS = 5000;
 
 interface StudySessionPageProps {
   deckId: string;
@@ -31,11 +34,7 @@ export function StudySessionPage({
 
   const [showAnswer, setShowAnswer] = useState(false);
   const [error, setError] = useState('');
-
-  // Ensure a session exists (start or resume) when the deck changes
-  useEffect(() => {
-    startOrResumeSession(deckId, new Date());
-  }, [deckId, startOrResumeSession]);
+  const [remainingMs, setRemainingMs] = useState(TIMER_DURATION_MS);
 
   const session = state.studySessions.find(s => s.status === 'in-progress');
   const cardsById = Object.fromEntries(
@@ -65,21 +64,67 @@ export function StudySessionPage({
   const currentIndex = session?.answers.length ?? 0;
   const currentCard = unansweredCards[0];
   const isComplete = session ? currentIndex >= session.cardIds.length : false;
+  const isTimed = session?.mode === 'timed';
 
   const stats = session ? getSessionStats(session) : null;
 
-  function handleShowAnswer(): void {
-    setShowAnswer(true);
-  }
+  const deadlineRef = useRef<number | null>(null);
+  const timeoutFiredRef = useRef(false);
+  const currentCardRef = useRef<Flashcard | null>(null);
+  const sessionRef = useRef<StudySession | null>(null);
+  const testingModeRef = useRef(state.settings.testingMode);
+  const onCompleteRef = useRef(onComplete);
+  const cardsByIdRef = useRef<Record<string, Flashcard>>(cardsById);
+  const submitAnswerRef = useRef<(cardId: string, known: boolean, timedOut: boolean) => void>(
+    () => {},
+  );
 
-  function handleAnswer(known: boolean): void {
-    if (!currentCard) return;
+  useEffect(() => {
+    currentCardRef.current = currentCard ?? null;
+    sessionRef.current = session ?? null;
+    testingModeRef.current = state.settings.testingMode;
+    onCompleteRef.current = onComplete;
+    cardsByIdRef.current = cardsById;
+    submitAnswerRef.current = submitAnswer;
+  });
 
+  useEffect(() => {
+    startOrResumeSession(deckId, new Date());
+  }, [deckId, startOrResumeSession]);
+
+  useEffect(() => {
+    if (!currentCardRef.current || !isTimed) return;
+
+    timeoutFiredRef.current = false;
+    const deadline = Date.now() + TIMER_DURATION_MS;
+    deadlineRef.current = deadline;
+
+    const tick = (): void => {
+      if (timeoutFiredRef.current) return;
+      const remaining = Math.max(0, deadline - Date.now());
+      setRemainingMs(remaining);
+
+      if (remaining <= 0) {
+        timeoutFiredRef.current = true;
+        const card = currentCardRef.current;
+        if (card) {
+          submitAnswerRef.current(card.id, false, true);
+        }
+      }
+    };
+
+    tick();
+    const intervalId = setInterval(tick, 100);
+    return () => clearInterval(intervalId);
+  }, [currentCard?.id, session?.id, session?.mode, isTimed]);
+
+  function submitAnswer(cardId: string, known: boolean, timedOut: boolean): void {
     const result = answerSessionCard(
-      currentCard.id,
+      cardId,
       known,
       new Date(),
       state.settings.testingMode,
+      timedOut,
     );
 
     if (!result) {
@@ -88,14 +133,23 @@ export function StudySessionPage({
     }
 
     setShowAnswer(false);
+    timeoutFiredRef.current = false;
 
-    const nextUnanswered = getNextUnansweredCard(result.session, cardsById);
+    const nextUnanswered = getNextUnansweredCard(result.session, cardsByIdRef.current);
 
-    if (nextUnanswered) {
-      // Continue to next card
-    } else {
-      onComplete(result.session);
+    if (!nextUnanswered) {
+      onCompleteRef.current(result.session);
     }
+  }
+
+  function handleShowAnswer(): void {
+    setShowAnswer(true);
+  }
+
+  function handleAnswer(known: boolean): void {
+    if (!currentCard) return;
+    if (timeoutFiredRef.current) return;
+    submitAnswer(currentCard.id, known, false);
   }
 
   function handleFinishEarly(): void {
@@ -165,6 +219,16 @@ export function StudySessionPage({
                       </p>
                     </div>
                   </div>
+                  {isTimed && (
+                    <div className="card">
+                      <div className="card-body">
+                        <h3>Expired Cards</h3>
+                        <p style={{ fontSize: '1.5rem', fontWeight: '600' }}>
+                          {stats.expiredCount}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   <div className="card">
                     <div className="card-body">
                       <h3>Success Rate</h3>
@@ -204,6 +268,9 @@ export function StudySessionPage({
     );
   }
 
+  const isWarning = isTimed && remainingMs <= WARNING_THRESHOLD_MS && remainingMs > 0;
+  const isExpired = isTimed && remainingMs <= 0;
+
   return (
     <div className="page">
       <Nav currentView="study-session" deckName={deckName} onDecks={onBack} onBack={onBack} />
@@ -220,6 +287,18 @@ export function StudySessionPage({
 
       <div className="card">
         <div className="card-body">
+          {isTimed && (
+            <div className="timer-display" aria-live="polite">
+              <span
+                className={isWarning ? 'timer-warning' : 'timer-normal'}
+              >
+                {Math.ceil(remainingMs / 1000)}s
+              </span>
+              {isWarning && <span className="timer-warning-text"> — Time running low!</span>}
+              {isExpired && <span className="timer-warning-text"> — Time's up!</span>}
+            </div>
+          )}
+
           <h2 className="page-title">{currentCard.question}</h2>
 
           {!showAnswer ? (
@@ -241,12 +320,14 @@ export function StudySessionPage({
                 <Button
                   variant="primary"
                   onClick={() => handleAnswer(true)}
+                  disabled={isExpired}
                 >
                   I Knew It
                 </Button>
                 <Button
                   variant="danger"
                   onClick={() => handleAnswer(false)}
+                  disabled={isExpired}
                 >
                   I Didn't Know
                 </Button>

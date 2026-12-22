@@ -44,6 +44,7 @@ function makeSession(
     completedAt: null,
     answers: [],
     cardIds: ['card-1', 'card-2'],
+    expiredCount: 0,
     correctCount: 0,
     incorrectCount: 0,
     durationSeconds: 0,
@@ -330,5 +331,135 @@ describe('getUnfinishedSessionGlobally', () => {
     ];
 
     expect(getUnfinishedSessionGlobally(sessions)).toBeUndefined();
+  });
+});
+
+describe('timed mode', () => {
+  it('creates a session in timed mode when mode is specified', () => {
+    const session = createSession({
+      deckId: 'deck-1',
+      cardIds: ['card-1'],
+      now: FIXED_NOW,
+      mode: 'timed',
+    });
+    expect(session.mode).toBe('timed');
+    expect(session.expiredCount).toBe(0);
+  });
+
+  it('defaults to normal mode when mode is not specified', () => {
+    const session = createSession({
+      deckId: 'deck-1',
+      cardIds: ['card-1'],
+      now: FIXED_NOW,
+    });
+    expect(session.mode).toBe('normal');
+  });
+
+  it('records a timed-out answer as incorrect and increments expiredCount', () => {
+    const session = makeSession();
+    const card = makeCard({ box: 2 });
+    const now = new Date('2026-01-01T12:00:00Z');
+
+    const result = answerCard({
+      session,
+      card,
+      known: false,
+      now,
+      testingMode: false,
+      timedOut: true,
+    });
+
+    expect(result.updatedCard.box).toBe(1);
+    expect(result.session.correctCount).toBe(0);
+    expect(result.session.incorrectCount).toBe(1);
+    expect(result.session.expiredCount).toBe(1);
+    expect(result.session.answers[0].known).toBe(false);
+  });
+
+  it('counts multiple timeouts and keeps normal answers separate', () => {
+    const session = makeSession();
+    const card1 = makeCard({ id: 'card-1', box: 1 });
+    const card2 = makeCard({ id: 'card-2', box: 1 });
+    const now = new Date('2026-01-01T12:00:00Z');
+
+    const step1 = answerCard({
+      session,
+      card: card1,
+      known: false,
+      now,
+      testingMode: false,
+      timedOut: true,
+    });
+    const step2 = answerCard({
+      session: step1.session,
+      card: card2,
+      known: true,
+      now,
+      testingMode: false,
+      timedOut: false,
+    });
+
+    expect(step2.session.correctCount).toBe(1);
+    expect(step2.session.incorrectCount).toBe(1);
+    expect(step2.session.expiredCount).toBe(1);
+  });
+
+  it('does not count a normal incorrect answer as expired', () => {
+    const session = makeSession();
+    const card = makeCard({ box: 1 });
+    const now = new Date('2026-01-01T12:00:00Z');
+
+    const result = answerCard({
+      session,
+      card,
+      known: false,
+      now,
+      testingMode: false,
+      timedOut: false,
+    });
+
+    expect(result.session.incorrectCount).toBe(1);
+    expect(result.session.expiredCount).toBe(0);
+  });
+
+  it('prevents duplicate timeout submissions', () => {
+    const session = makeSession();
+    const card = makeCard({ box: 2 });
+    const now = new Date('2026-01-01T12:00:00Z');
+
+    const first = answerCard({
+      session,
+      card,
+      known: false,
+      now,
+      testingMode: false,
+      timedOut: true,
+    });
+    const second = answerCard({
+      session: first.session,
+      card,
+      known: false,
+      now,
+      testingMode: false,
+      timedOut: true,
+    });
+
+    expect(second.session.answers).toHaveLength(1);
+    expect(second.session.expiredCount).toBe(1);
+    expect(second.session.incorrectCount).toBe(1);
+  });
+
+  it('includes expiredCount in session stats', () => {
+    const session = makeSession({
+      correctCount: 3,
+      incorrectCount: 1,
+      expiredCount: 2,
+      durationSeconds: 90,
+      answers: [],
+    });
+    const stats = getSessionStats(session);
+    expect(stats.expiredCount).toBe(2);
+    expect(stats.correct).toBe(3);
+    expect(stats.incorrect).toBe(1);
   });
 });

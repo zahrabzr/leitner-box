@@ -146,6 +146,29 @@
 .badge-box-4 { background-color: #dc2626; }
 .badge-box-5 { background-color: #7c3aed; }
 
+.timer-display {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: var(--app-spacing);
+  color: var(--app-text-secondary);
+}
+
+.timer-normal {
+  color: var(--app-text);
+}
+
+.timer-warning {
+  color: var(--app-danger);
+}
+
+.timer-warning-text {
+  color: var(--app-danger);
+  font-weight: 500;
+}
+
 @media (max-width: 640px) {
   .dialog {
     margin: 1rem;

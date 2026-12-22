@@ -17,6 +17,7 @@ export interface StudySession {
   completedAt: Date | null;
   answers: StudySessionAnswer[];
   cardIds: string[];
+  expiredCount: number;
   correctCount: number;
   incorrectCount: number;
   durationSeconds: number;

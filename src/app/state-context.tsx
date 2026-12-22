@@ -5,6 +5,7 @@ import type {
   Flashcard,
   StudySession,
 } from '../domain/entities';
+import type { LeitnerBox } from '../domain/types';
 import type { AppState } from './app-state';
 import { AppStateContext, type AppStateContextValue } from './app-context';
 import { LocalStorageRepository } from '../infrastructure/storage/local-storage-repository';
@@ -141,6 +142,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     known: boolean,
     now: Date,
     testingMode: boolean,
+    intervals: Record<LeitnerBox, number>,
     timedOut = false,
   ): AnswerCardResult {
     const session = getUnfinishedSession();
@@ -150,7 +152,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (!card) return null;
 
     const { session: updatedSession, updatedCard, cardChangedBox } =
-      domainAnswerCard({ session, card, known, now, testingMode, timedOut });
+      domainAnswerCard({ session, card, known, now, testingMode, intervals, timedOut });
 
     updateFlashcard(updatedCard);
     updateStudySession(updatedSession);

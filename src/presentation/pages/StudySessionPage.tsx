@@ -124,6 +124,7 @@ export function StudySessionPage({
       known,
       new Date(),
       state.settings.testingMode,
+      state.settings.intervals,
       timedOut,
     );
 

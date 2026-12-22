@@ -12,6 +12,7 @@ import {
   getSessionStats,
   getUnfinishedSessionGlobally,
 } from './session';
+import { defaultIntervals } from '../entities/application-settings';
 
 const FIXED_NOW = new Date('2026-01-01T12:00:00Z');
 
@@ -131,7 +132,7 @@ describe('answerCard', () => {
     const card = makeCard({ box: 1 });
     const now = new Date('2026-01-01T12:00:00Z');
 
-    const result = answerCard({ session, card, known: true, now, testingMode: false });
+    const result = answerCard({ session, card, known: true, now, testingMode: false, intervals: defaultIntervals() });
 
     expect(result.updatedCard.box).toBe(2);
     expect(result.session.correctCount).toBe(1);
@@ -148,7 +149,7 @@ describe('answerCard', () => {
     const card = makeCard({ box: 5 });
     const now = new Date('2026-01-01T12:00:00Z');
 
-    const result = answerCard({ session, card, known: true, now, testingMode: false });
+    const result = answerCard({ session, card, known: true, now, testingMode: false, intervals: defaultIntervals() });
 
     expect(result.updatedCard.box).toBe(5);
     expect(result.cardChangedBox).toBe(false);
@@ -159,7 +160,7 @@ describe('answerCard', () => {
     const card = makeCard({ box: 4 });
     const now = new Date('2026-01-01T12:00:00Z');
 
-    const result = answerCard({ session, card, known: false, now, testingMode: false });
+    const result = answerCard({ session, card, known: false, now, testingMode: false, intervals: defaultIntervals() });
 
     expect(result.updatedCard.box).toBe(1);
     expect(result.session.correctCount).toBe(0);
@@ -185,7 +186,7 @@ describe('answerCard', () => {
     const card = makeCard({ box: 2 });
     const now = new Date('2026-01-01T12:00:00Z');
 
-    const result = answerCard({ session, card, known: false, now, testingMode: false });
+    const result = answerCard({ session, card, known: false, now, testingMode: false, intervals: defaultIntervals() });
 
     expect(result.session.answers).toHaveLength(1);
     expect(result.session.correctCount).toBe(1);
@@ -198,7 +199,7 @@ describe('answerCard', () => {
     const card = makeCard({ box: 1 });
     const now = new Date('2026-01-01T12:00:00Z');
 
-    const result = answerCard({ session, card, known: true, now, testingMode: true });
+    const result = answerCard({ session, card, known: true, now, testingMode: true, intervals: defaultIntervals() });
 
     expect(result.updatedCard.box).toBe(2);
     expect(result.updatedCard.nextReviewDate.getTime()).toBe(
@@ -366,6 +367,7 @@ describe('timed mode', () => {
       known: false,
       now,
       testingMode: false,
+      intervals: defaultIntervals(),
       timedOut: true,
     });
 
@@ -388,6 +390,7 @@ describe('timed mode', () => {
       known: false,
       now,
       testingMode: false,
+      intervals: defaultIntervals(),
       timedOut: true,
     });
     const step2 = answerCard({
@@ -396,6 +399,7 @@ describe('timed mode', () => {
       known: true,
       now,
       testingMode: false,
+      intervals: defaultIntervals(),
       timedOut: false,
     });
 
@@ -415,6 +419,7 @@ describe('timed mode', () => {
       known: false,
       now,
       testingMode: false,
+      intervals: defaultIntervals(),
       timedOut: false,
     });
 
@@ -433,6 +438,7 @@ describe('timed mode', () => {
       known: false,
       now,
       testingMode: false,
+      intervals: defaultIntervals(),
       timedOut: true,
     });
     const second = answerCard({
@@ -441,6 +447,7 @@ describe('timed mode', () => {
       known: false,
       now,
       testingMode: false,
+      intervals: defaultIntervals(),
       timedOut: true,
     });
 

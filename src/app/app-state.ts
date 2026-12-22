@@ -1,4 +1,10 @@
-import type { ApplicationSettings, Deck, Flashcard, StudySession } from '../domain/entities';
+import type {
+  ApplicationSettings,
+  Deck,
+  Flashcard,
+  StudySession,
+} from '../domain/entities';
+import { defaultIntervals } from '../domain/entities/application-settings';
 
 export interface AppState {
   decks: Deck[];
@@ -12,6 +18,6 @@ export function initialAppState(): AppState {
     decks: [],
     flashcards: [],
     studySessions: [],
-    settings: { testingMode: false },
+    settings: { testingMode: false, intervals: defaultIntervals() },
   };
 }

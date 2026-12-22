@@ -1,6 +1,6 @@
 import type { Flashcard } from '../entities/flashcard';
 import type { StudySession, StudySessionAnswer } from '../entities/study-session';
-import type { StudyMode } from '../types';
+import type { LeitnerBox, StudyMode } from '../types';
 import { applyAnswer as applyCardAnswer, isDue } from './scheduling';
 
 export function getDueCards(cards: Flashcard[], now: Date): Flashcard[] {
@@ -48,6 +48,7 @@ export interface AnswerCardInput {
   known: boolean;
   now: Date;
   testingMode: boolean;
+  intervals: Record<LeitnerBox, number>;
   timedOut?: boolean;
 }
 
@@ -56,14 +57,22 @@ export function answerCard(input: AnswerCardInput): {
   updatedCard: Flashcard;
   cardChangedBox: boolean;
 } {
-  const { session, card, known, now, testingMode, timedOut = false } = input;
+  const {
+    session,
+    card,
+    known,
+    now,
+    testingMode,
+    intervals,
+    timedOut = false,
+  } = input;
 
   if (session.answers.some(a => a.cardId === card.id)) {
     return { session, updatedCard: card, cardChangedBox: false };
   }
 
   const previousBox = card.box;
-  const updatedCard = applyCardAnswer(card, known, now, testingMode);
+  const updatedCard = applyCardAnswer(card, known, now, testingMode, intervals);
   const newBox = updatedCard.box;
   const cardChangedBox = previousBox !== newBox;
 

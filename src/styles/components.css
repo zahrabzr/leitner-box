@@ -146,6 +146,34 @@
 .badge-box-4 { background-color: #dc2626; }
 .badge-box-5 { background-color: #7c3aed; }
 
+.search-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-spacing);
+  align-items: flex-start;
+}
+
+@media (min-width: 640px) {
+  .search-filter {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.filter-group {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.filter-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--app-text-secondary);
+  margin-right: 0.25rem;
+  white-space: nowrap;
+}
+
 .timer-display {
   display: flex;
   align-items: center;

@@ -12,6 +12,7 @@ import type {
   SettingsRepository,
   StudySessionRepository,
 } from '../../application/interfaces/repositories';
+import { defaultIntervals } from '../../domain/entities/application-settings';
 
 const STORAGE_KEYS = {
   decks: 'leitner-box:decks',
@@ -20,7 +21,10 @@ const STORAGE_KEYS = {
   settings: 'leitner-box:settings',
 } as const;
 
-export const DEFAULT_SETTINGS: ApplicationSettings = { testingMode: false };
+export const DEFAULT_SETTINGS: ApplicationSettings = {
+  testingMode: false,
+  intervals: defaultIntervals(),
+};
 
 function safeStorage(): Storage | null {
   try {
@@ -196,7 +200,32 @@ function parseSettings(raw: unknown): ApplicationSettings {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return DEFAULT_SETTINGS;
   const obj = raw as Record<string, unknown>;
   if (typeof obj.testingMode !== 'boolean') return DEFAULT_SETTINGS;
-  return { testingMode: obj.testingMode };
+
+  let intervals: Record<LeitnerBox, number>;
+  const rawIntervals = obj.intervals;
+  if (
+    rawIntervals !== null &&
+    rawIntervals !== undefined &&
+    typeof rawIntervals === 'object' &&
+    !Array.isArray(rawIntervals)
+  ) {
+    const parsed: Record<LeitnerBox, number> = {} as Record<LeitnerBox, number>;
+    let valid = true;
+    for (const box of [1, 2, 3, 4, 5] as LeitnerBox[]) {
+      const value = (rawIntervals as Record<string, unknown>)[String(box)];
+      if (typeof value === 'number' && Number.isInteger(value) && value > 0) {
+        parsed[box] = value;
+      } else {
+        valid = false;
+        break;
+      }
+    }
+    intervals = valid ? parsed : defaultIntervals();
+  } else {
+    intervals = defaultIntervals();
+  }
+
+  return { testingMode: obj.testingMode, intervals };
 }
 
 function parseDeckArray(raw: unknown): Deck[] {

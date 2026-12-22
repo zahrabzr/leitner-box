@@ -30,8 +30,9 @@ export function intervalDays(box: LeitnerBox): number {
 export function reviewInterval(
   box: LeitnerBox,
   testingMode: boolean,
+  intervals: Record<LeitnerBox, number> = LEITNER_INTERVAL_DAYS,
 ): ReviewInterval {
-  const value = LEITNER_INTERVAL_DAYS[box];
+  const value = intervals[box];
   return {
     value,
     unit: testingMode ? 'minutes' : 'days',
@@ -42,8 +43,9 @@ export function computeNextReviewDate(
   box: LeitnerBox,
   now: Date,
   testingMode: boolean,
+  intervals: Record<LeitnerBox, number> = LEITNER_INTERVAL_DAYS,
 ): Date {
-  const interval = reviewInterval(box, testingMode);
+  const interval = reviewInterval(box, testingMode, intervals);
   const milliseconds =
     interval.unit === 'minutes'
       ? interval.value * 60 * 1000

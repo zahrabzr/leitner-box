@@ -6,6 +6,7 @@ import type {
   StudySession,
 } from '../domain/entities';
 import type { AppState } from './app-state';
+import type { LeitnerBox } from '../domain/types';
 
 export interface AppStateContextValue {
   state: AppState;
@@ -31,6 +32,7 @@ export interface AppStateContextValue {
     known: boolean,
     now: Date,
     testingMode: boolean,
+    intervals: Record<LeitnerBox, number>,
     timedOut?: boolean,
   ):
     | { updatedCard: Flashcard; session: StudySession; cardChangedBox: boolean }

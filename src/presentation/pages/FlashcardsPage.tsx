@@ -1,7 +1,8 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, useEffect, type ChangeEvent, type FormEvent } from 'react';
 import type { LeitnerBox } from '../../domain/types';
 import type { Flashcard } from '../../domain/entities/flashcard';
 import { computeNextReviewDate } from '../../domain/rules/leitner';
+import { filterCards, type CardFilter } from '../../domain/services/cards';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -22,7 +23,19 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
     updateFlashcard,
     deleteFlashcard,
   } = useAppState();
-  const flashcards = state.flashcards.filter(f => f.deckId === deckId);
+
+  const deckCards = state.flashcards.filter(f => f.deckId === deckId);
+
+  const [now, setNow] = useState<Date | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    const tick = (): void => setNow(new Date());
+    tick();
+    const intervalId = setInterval(tick, 60000);
+    return () => clearInterval(intervalId);
+  }, []);
+  const [cardFilter, setCardFilter] = useState<CardFilter>('all');
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createQuestion, setCreateQuestion] = useState('');
@@ -35,6 +48,16 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
   const [editError, setEditError] = useState('');
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const filteredCards = filterCards(deckCards, { query: searchQuery, filter: cardFilter }, now);
+
+  function handleSearchChange(e: ChangeEvent<HTMLInputElement>): void {
+    setSearchQuery(e.target.value);
+  }
+
+  function handleFilterChange(value: CardFilter): void {
+    setCardFilter(value);
+  }
 
   function handleCreateChange(
     e: ChangeEvent<HTMLInputElement>,
@@ -61,7 +84,12 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
       question,
       answer,
       box: 1 as LeitnerBox,
-      nextReviewDate: computeNextReviewDate(1, now, false),
+      nextReviewDate: computeNextReviewDate(
+        1,
+        now,
+        state.settings.testingMode,
+        state.settings.intervals,
+      ),
       createdAt: now,
       updatedAt: now,
     };
@@ -89,7 +117,7 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
       setEditError('Question and answer are both required.');
       return;
     }
-    const card = flashcards.find(f => f.id === editCardId);
+    const card = deckCards.find(f => f.id === editCardId);
     if (!card) return;
     updateFlashcard({
       ...card,
@@ -103,7 +131,7 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
   }
 
   function handleDeleteConfirm(): void {
-    const card = flashcards.find(f => f.id === confirmDeleteId);
+    const card = deckCards.find(f => f.id === confirmDeleteId);
     if (!card) return;
     deleteFlashcard(card.id);
     setConfirmDeleteId(null);
@@ -128,9 +156,41 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
       <div className="page-header">
         <h1 className="page-title">{deckName}</h1>
         <div className="page-actions">
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
-            Add Flashcard
-          </Button>
+          <div className="search-filter">
+            <Input
+              label="Search"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder="Search question or answer..."
+            />
+            <div className="filter-group" role="group" aria-label="Filter cards">
+              <label className="filter-label">Show:</label>
+              <Button
+                variant={cardFilter === 'all' ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => handleFilterChange('all')}
+              >
+                All
+              </Button>
+              <Button
+                variant={cardFilter === 'due' ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => handleFilterChange('due')}
+              >
+                Due
+              </Button>
+              <Button
+                variant={cardFilter === 'not-due' ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => handleFilterChange('not-due')}
+              >
+                Not Due
+              </Button>
+            </div>
+            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+              Add Flashcard
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -163,11 +223,17 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
         </div>
       )}
 
-      {flashcards.length === 0 ? (
+      {filteredCards.length === 0 ? (
         <EmptyState
           icon="🃏"
-          title="No flashcards yet"
-          description="Create your first flashcard for this deck."
+          title="No flashcards found"
+          description={
+            searchQuery.length > 0
+              ? 'No flashcards match your search.'
+              : cardFilter !== 'all'
+                ? `No ${cardFilter} cards found.`
+                : 'Create your first flashcard for this deck.'
+          }
           action={
             <Button variant="primary" onClick={() => setCreateOpen(true)}>
               Add Flashcard
@@ -176,7 +242,7 @@ export function FlashcardsPage({ deckId, deckName, onBack }: FlashcardsPageProps
         />
       ) : (
         <ul className="list">
-          {flashcards.map(card => {
+          {filteredCards.map(card => {
             const isEditing = editCardId === card.id;
             return (
               <li key={card.id} className="list-item">

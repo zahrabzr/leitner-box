@@ -10,7 +10,7 @@ import { useAppState } from '../app/use-app-state';
 type View = 'decks' | 'flashcards' | 'study-session' | 'settings';
 
 export function AppRouter() {
-  const { state, startOrResumeSession } = useAppState();
+  const { state, startOrResumeSession, finishSession } = useAppState();
   const [view, setView] = useState<View>('decks');
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null);
 
@@ -41,6 +41,7 @@ export function AppRouter() {
   }
 
   function handleSessionComplete(): void {
+    finishSession(new Date());
     setView('decks');
     setSelectedDeckId(null);
   }

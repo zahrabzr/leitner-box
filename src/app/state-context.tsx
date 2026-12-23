@@ -98,10 +98,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     now: Date,
     mode: 'normal' | 'timed' = 'normal',
   ): StartSessionResult {
-    // Enforce single unfinished session globally
     const existing = getUnfinishedSession();
     if (existing) {
-      // Resume the existing unfinished session regardless of deck
       const cardsById = Object.fromEntries(
         state.flashcards.map(card => [card.id, card]),
       );
@@ -112,7 +110,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             !!card &&
             !existing.answers.some(a => a.cardId === card.id),
         );
-      return { type: 'started', session: existing, cards: unansweredCards };
+      // Only resume if there are unanswered cards. A session where all
+      // cards have been answered but was never marked completed must not
+      // block starting a new session.
+      if (unansweredCards.length > 0) {
+        return { type: 'started', session: existing, cards: unansweredCards };
+      }
     }
 
     const deckCards = state.flashcards.filter(f => f.deckId === deckId);
@@ -168,6 +171,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return completed;
   }
 
+  function replaceAll(next: {
+    decks: Deck[];
+    flashcards: Flashcard[];
+    studySessions: StudySession[];
+    settings: ApplicationSettings;
+  }): void {
+    setState({
+      decks: next.decks,
+      flashcards: next.flashcards,
+      studySessions: next.studySessions,
+      settings: next.settings,
+    });
+  }
+
   const value: AppStateContextValue = {
     state,
     addDeck,
@@ -183,6 +200,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     startOrResumeSession,
     answerSessionCard,
     finishSession,
+    replaceAll,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

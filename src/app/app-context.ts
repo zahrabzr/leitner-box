@@ -38,6 +38,12 @@ export interface AppStateContextValue {
     | { updatedCard: Flashcard; session: StudySession; cardChangedBox: boolean }
     | null;
   finishSession(now: Date): StudySession | null;
+  replaceAll(next: {
+    decks: Deck[];
+    flashcards: Flashcard[];
+    studySessions: StudySession[];
+    settings: ApplicationSettings;
+  }): void;
 }
 
 export const AppStateContext = createContext<AppStateContextValue | undefined>(undefined);

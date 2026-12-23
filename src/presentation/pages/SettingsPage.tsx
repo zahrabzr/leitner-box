@@ -4,6 +4,7 @@ import { validateIntervals } from '../../domain/services/settings';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { Nav } from '../components/Nav';
+import { ImportExportDialog } from '../components/ImportExportDialog';
 import { useAppState } from '../../app/use-app-state';
 
 interface SettingsPageProps {
@@ -11,7 +12,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ onBack }: SettingsPageProps) {
-  const { state, updateSettings } = useAppState();
+  const { state, updateSettings, replaceAll } = useAppState();
   const { testingMode, intervals } = state.settings;
 
   const unit = testingMode ? 'minutes' : 'days';
@@ -20,6 +21,7 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
     { 1: String(intervals[1]), 2: String(intervals[2]), 3: String(intervals[3]), 4: String(intervals[4]), 5: String(intervals[5]) },
   );
   const [saveError, setSaveError] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
 
   function handleTestingModeChange(e: ChangeEvent<HTMLInputElement>): void {
     updateSettings({ testingMode: e.target.checked });
@@ -126,6 +128,29 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
           </div>
         </div>
       </div>
+
+      <div className="card">
+        <div className="card-body">
+          <h2 className="page-title">Import / Export Data</h2>
+          <p className="input-label">
+            Export your decks, flashcards, study progress, and settings to a JSON
+            file. Import replaces all current data with a previously exported
+            file.
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <Button variant="primary" size="sm" onClick={() => setImportOpen(true)}>
+              Import / Export
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <ImportExportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        state={state}
+        replaceAll={replaceAll}
+      />
     </div>
   );
 }

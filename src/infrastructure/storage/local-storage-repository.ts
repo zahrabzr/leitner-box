@@ -64,6 +64,8 @@ function parseDate(value: unknown): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+export { parseDate };
+
 function isLeitnerBox(value: unknown): value is LeitnerBox {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5;
 }
@@ -102,6 +104,24 @@ function parseFlashcard(raw: unknown): Flashcard | undefined {
   const createdAt = parseDate(obj.createdAt);
   const updatedAt = parseDate(obj.updatedAt);
   if (!nextReviewDate || !createdAt || !updatedAt) return undefined;
+
+  let clozeSource: string | undefined;
+  let clozePhrase: string | undefined;
+  let clozeOccurrence: number | undefined;
+  if (
+    typeof obj.clozeSource === 'string' &&
+    obj.clozeSource.length > 0 &&
+    typeof obj.clozePhrase === 'string' &&
+    obj.clozePhrase.length > 0 &&
+    typeof obj.clozeOccurrence === 'number' &&
+    Number.isInteger(obj.clozeOccurrence) &&
+    obj.clozeOccurrence >= 0
+  ) {
+    clozeSource = obj.clozeSource;
+    clozePhrase = obj.clozePhrase;
+    clozeOccurrence = obj.clozeOccurrence;
+  }
+
   return {
     id: obj.id,
     deckId: obj.deckId,
@@ -111,6 +131,9 @@ function parseFlashcard(raw: unknown): Flashcard | undefined {
     nextReviewDate,
     createdAt,
     updatedAt,
+    ...(clozeSource !== undefined ? { clozeSource } : {}),
+    ...(clozePhrase !== undefined ? { clozePhrase } : {}),
+    ...(clozeOccurrence !== undefined ? { clozeOccurrence } : {}),
   };
 }
 

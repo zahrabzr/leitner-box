@@ -470,3 +470,177 @@ describe('timed mode', () => {
     expect(stats.incorrect).toBe(1);
   });
 });
+
+describe('session lifecycle regression (complete → study again)', () => {
+  it('createSession creates an in-progress session', () => {
+    const session = createSession({
+      deckId: 'deck-1',
+      cardIds: ['card-1'],
+      now: FIXED_NOW,
+    });
+    expect(session.status).toBe('in-progress');
+  });
+
+  it('completeSession marks session as completed', () => {
+    const session = makeSession({ startedAt: FIXED_NOW });
+    const now = new Date('2026-01-01T12:05:00Z');
+    const completed = completeSession(session, now);
+    expect(completed.status).toBe('completed');
+    expect(completed.completedAt?.getTime()).toBe(now.getTime());
+  });
+
+  it('getUnfinishedSessionGlobally excludes completed sessions', () => {
+    const sessions = [
+      makeSession({ id: 's1', status: 'completed' }),
+      makeSession({ id: 's2', status: 'completed' }),
+      makeSession({ id: 's3', status: 'not-started' }),
+    ];
+    expect(getUnfinishedSessionGlobally(sessions)).toBeUndefined();
+  });
+
+  it('getUnfinishedSessionGlobally returns the single in-progress session', () => {
+    const sessions = [
+      makeSession({ id: 's1', status: 'completed' }),
+      makeSession({ id: 's2', status: 'in-progress' }),
+      makeSession({ id: 's3', status: 'completed' }),
+    ];
+    const result = getUnfinishedSessionGlobally(sessions);
+    expect(result?.id).toBe('s2');
+    expect(result?.status).toBe('in-progress');
+  });
+
+  it('after completing a session, a new session can be created for the same deck', () => {
+    const completed = completeSession(
+      makeSession({ id: 'old-session', deckId: 'deck-1' }),
+      FIXED_NOW,
+    );
+    expect(completed.status).toBe('completed');
+
+    const allSessions = [completed];
+    const unfinished = getUnfinishedSessionGlobally(allSessions);
+    expect(unfinished).toBeUndefined();
+
+    const newSession = createSession({
+      deckId: 'deck-1',
+      cardIds: ['card-1', 'card-2'],
+      now: FIXED_NOW,
+    });
+    expect(newSession.status).toBe('in-progress');
+    expect(newSession.id).not.toBe('old-session');
+    expect(newSession.deckId).toBe('deck-1');
+  });
+
+  it('all cards answered but session never finished remains in-progress until finishSession is called', () => {
+    const session = makeSession({
+      cardIds: ['card-1', 'card-2'],
+      answers: [
+        { cardId: 'card-1', known: true, answeredAt: FIXED_NOW, previousBox: 1, newBox: 2 },
+        { cardId: 'card-2', known: false, answeredAt: FIXED_NOW, previousBox: 2, newBox: 1 },
+      ],
+      correctCount: 1,
+      incorrectCount: 1,
+    });
+    expect(session.status).toBe('in-progress');
+    expect(session.answers.length).toBe(session.cardIds.length);
+
+    const completed = completeSession(session, FIXED_NOW);
+    expect(completed.status).toBe('completed');
+  });
+
+  it('startOrResumeSession logic: all cards answered → unansweredCards is empty (session not resumed)', () => {
+    const session = makeSession({
+      cardIds: ['card-1', 'card-2'],
+      answers: [
+        { cardId: 'card-1', known: true, answeredAt: FIXED_NOW, previousBox: 1, newBox: 2 },
+        { cardId: 'card-2', known: false, answeredAt: FIXED_NOW, previousBox: 2, newBox: 1 },
+      ],
+    });
+
+    const cardsById: Record<string, Flashcard> = {
+      'card-1': makeCard({ id: 'card-1' }),
+      'card-2': makeCard({ id: 'card-2' }),
+    };
+
+    const unansweredCards = session.cardIds
+      .map(cardId => cardsById[cardId])
+      .filter(
+        (card): card is Flashcard =>
+          !!card &&
+          !session.answers.some(a => a.cardId === card.id),
+      );
+
+    expect(unansweredCards.length).toBe(0);
+  });
+
+  it('startOrResumeSession logic: unanswered cards exist → session is resumed', () => {
+    const session = makeSession({
+      cardIds: ['card-1', 'card-2'],
+      answers: [
+        { cardId: 'card-1', known: true, answeredAt: FIXED_NOW, previousBox: 1, newBox: 2 },
+      ],
+      correctCount: 1,
+    });
+
+    const cardsById: Record<string, Flashcard> = {
+      'card-1': makeCard({ id: 'card-1' }),
+      'card-2': makeCard({ id: 'card-2' }),
+    };
+
+    const unansweredCards = session.cardIds
+      .map(cardId => cardsById[cardId])
+      .filter(
+        (card): card is Flashcard =>
+          !!card &&
+          !session.answers.some(a => a.cardId === card.id),
+      );
+
+    expect(unansweredCards.length).toBe(1);
+    expect(unansweredCards[0]?.id).toBe('card-2');
+  });
+
+  it('deleted cards are skipped when computing unanswered cards', () => {
+    const session = makeSession({
+      cardIds: ['card-1', 'card-deleted'],
+      answers: [
+        { cardId: 'card-1', known: true, answeredAt: FIXED_NOW, previousBox: 1, newBox: 2 },
+      ],
+    });
+
+    const cardsById: Record<string, Flashcard> = {
+      'card-1': makeCard({ id: 'card-1' }),
+    };
+
+    const unansweredCards = session.cardIds
+      .map(cardId => cardsById[cardId])
+      .filter(
+        (card): card is Flashcard =>
+          !!card &&
+          !session.answers.some(a => a.cardId === card.id),
+      );
+
+    expect(unansweredCards.length).toBe(0);
+  });
+
+  it('new session has different ID than completed session', () => {
+    const completed = completeSession(
+      makeSession({ id: 'completed-session', deckId: 'deck-1' }),
+      FIXED_NOW,
+    );
+    expect(completed.status).toBe('completed');
+
+    const newSession = createSession({
+      deckId: 'deck-1',
+      cardIds: ['card-1'],
+      now: FIXED_NOW,
+    });
+
+    expect(newSession.status).toBe('in-progress');
+    expect(newSession.id).not.toBe(completed.id);
+    expect(newSession.deckId).toBe('deck-1');
+    expect(newSession.cardIds).toEqual(['card-1']);
+    expect(newSession.correctCount).toBe(0);
+    expect(newSession.incorrectCount).toBe(0);
+    expect(newSession.expiredCount).toBe(0);
+    expect(newSession.durationSeconds).toBe(0);
+  });
+});

@@ -15,11 +15,13 @@ export function validateIntervals(
       errors.push({ box, message: `Box ${box} interval is required.` });
       continue;
     }
-    if (typeof value !== 'number' || !Number.isInteger(value)) {
+    const num =
+      typeof value === 'string' ? Number(value) : value;
+    if (typeof num !== 'number' || !Number.isInteger(num)) {
       errors.push({ box, message: `Box ${box} interval must be a whole number.` });
       continue;
     }
-    if (value <= 0) {
+    if (num <= 0) {
       errors.push({ box, message: `Box ${box} interval must be greater than zero.` });
     }
   }
@@ -32,7 +34,12 @@ export function toIntervalMap(
   const result: Record<LeitnerBox, number> = {} as Record<LeitnerBox, number>;
   for (const box of [1, 2, 3, 4, 5] as LeitnerBox[]) {
     const value = raw[box];
-    result[box] = value === undefined || value === null || value === '' ? 1 : Number(value);
+    if (value === undefined || value === null || value === '') {
+      result[box] = 1;
+      continue;
+    }
+    const num = typeof value === 'string' ? Number(value) : value;
+    result[box] = typeof num === 'number' && Number.isInteger(num) ? num : 1;
   }
   return result;
 }

@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import type { LeitnerBox } from '../../domain/types';
-import { validateIntervals } from '../../domain/services/settings';
+import { validateIntervals, toIntervalMap } from '../../domain/services/settings';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { Nav } from '../components/Nav';
@@ -20,7 +20,7 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
   const [intervalInputs, setIntervalInputs] = useState<Record<LeitnerBox, string>>(
     { 1: String(intervals[1]), 2: String(intervals[2]), 3: String(intervals[3]), 4: String(intervals[4]), 5: String(intervals[5]) },
   );
-  const [saveError, setSaveError] = useState('');
+  const [saveError, setSaveError] = useState<Record<LeitnerBox, string> | string>('');
   const [importOpen, setImportOpen] = useState(false);
 
   function handleTestingModeChange(e: ChangeEvent<HTMLInputElement>): void {
@@ -44,15 +44,18 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
 
     const validation = validateIntervals(raw);
     if (!validation.valid) {
-      setSaveError('Please fix invalid interval values before saving.');
+      const fieldErrors: Record<LeitnerBox, string> = {} as Record<
+        LeitnerBox,
+        string
+      >;
+      for (const e of validation.errors) {
+        fieldErrors[e.box] = e.message;
+      }
+      setSaveError(fieldErrors);
       return;
     }
 
-    const nextIntervals: Record<LeitnerBox, number> = {} as Record<LeitnerBox, number>;
-    for (const box of [1, 2, 3, 4, 5] as LeitnerBox[]) {
-      nextIntervals[box] = Number(intervalInputs[box]);
-    }
-
+    const nextIntervals = toIntervalMap(raw);
     updateSettings({ testingMode, intervals: nextIntervals });
   }
 
@@ -99,24 +102,27 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
             {[1, 2, 3, 4, 5].map(box => {
               const inputId = `interval-box-${box}`;
               return (
-                <div key={box} className="input-group">
-                  <label className="input-label" htmlFor={inputId}>
-                    Box {box} interval
-                  </label>
-                  <Input
-                    id={inputId}
-                    value={intervalInputs[box as LeitnerBox]}
-                    onChange={e => handleIntervalChange(box as LeitnerBox, e)}
-                  />
-                  <span className="input-label" style={{ color: 'var(--app-text-secondary)', fontSize: '0.875rem' }}>
-                    {unit}
-                  </span>
-                </div>
+                  <div key={box} className="input-group">
+                    <label className="input-label" htmlFor={inputId}>
+                      Box {box} interval
+                    </label>
+                    <Input
+                      id={inputId}
+                      value={intervalInputs[box as LeitnerBox]}
+                      onChange={e => handleIntervalChange(box as LeitnerBox, e)}
+                      error={saveError[box as LeitnerBox]}
+                    />
+                    <span className="input-label" style={{ color: 'var(--app-text-secondary)', fontSize: '0.875rem' }}>
+                      {unit}
+                    </span>
+                  </div>
               );
             })}
           </div>
 
-          {saveError && <p className="error">{saveError}</p>}
+          {saveError && typeof saveError === 'string' && (
+            <p className="error">{saveError}</p>
+          )}
 
           <div className="card-footer" style={{ marginTop: '1rem' }}>
             <Button variant="ghost" size="sm" onClick={resetIntervals}>

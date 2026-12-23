@@ -2,12 +2,13 @@ import { useState } from 'react';
 import type { Deck } from '../domain/entities/deck';
 import { DecksPage } from './pages/DecksPage.tsx';
 import { FlashcardsPage } from './pages/FlashcardsPage.tsx';
+import { AllCardsPage } from './pages/AllCardsPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { StudySessionPage } from './pages/StudySessionPage.tsx';
 import { Nav } from './components/Nav.tsx';
 import { useAppState } from '../app/use-app-state';
 
-type View = 'decks' | 'flashcards' | 'study-session' | 'settings';
+type View = 'decks' | 'flashcards' | 'study-session' | 'settings' | 'all-cards';
 
 export function AppRouter() {
   const { state, startOrResumeSession, finishSession } = useAppState();
@@ -35,6 +36,11 @@ export function AppRouter() {
     setSelectedDeckId(null);
   }
 
+  function handleAllCards(): void {
+    setView('all-cards');
+    setSelectedDeckId(null);
+  }
+
   function handleBack(): void {
     setView('decks');
     setSelectedDeckId(null);
@@ -54,6 +60,7 @@ export function AppRouter() {
         onDecks={handleBack}
         onBack={handleBack}
         onSettings={handleSettings}
+        onAllCards={handleAllCards}
       />
       <main className="page">
         {view === 'decks' ? (
@@ -70,6 +77,8 @@ export function AppRouter() {
           )
         ) : view === 'settings' ? (
           <SettingsPage onBack={handleBack} />
+        ) : view === 'all-cards' ? (
+          <AllCardsPage onBack={handleBack} onDeckSelect={handleDeckSelect} />
         ) : (
           selectedDeck ? (
             <StudySessionPage
